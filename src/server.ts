@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import express from 'express';
 import pg from 'pg';
 import { z } from 'zod';
+import { setCartItem, viewCart } from './cart.ts';
 
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 const app = express();
@@ -121,6 +122,44 @@ app.get('/api/restaurants', async (req, res) => {
     maxEta ?? null, process.env.TEST_TIME || null,
   ]);
   res.json({ count: rows.length, restaurants: rows });
+});
+app.get('/api/restaurants/:id/menu', async (req, res) => {
+  const user = await getUser(req);
+  if (!user) return res.status(401).json({ error: 'Invalid or missing token' });
+
+  const { rows } = await pool.query(
+    `select id, name, price, veg_type, spice_level, prep_minutes, rating::float as rating
+     from dishes
+     where restaurant_id = $1
+       and not (allergens && $2::text[])
+       and case $3::text
+             when 'veg' then veg_type = 'veg'
+             when 'jain' then veg_type = 'veg' and jain_friendly
+             when 'eggetarian' then veg_type in ('veg', 'egg')
+             when 'nonveg' then true
+             else false end
+     order by id`,
+    [req.params.id, user.allergens, user.diet],
+  );
+  res.json({ restaurant_id: req.params.id, dishes: rows });
+});
+const CartItem = z.object({ dish_id: z.string(), quantity: z.number().int().min(0).max(50) });
+
+app.post('/api/cart/items', async (req, res) => {
+  const user = await getUser(req);
+  if (!user) return res.status(401).json({ error: 'Invalid or missing token' });
+
+  const body = CartItem.safeParse(req.body);
+  if (!body.success) return res.status(400).json({ error: body.error.issues });
+
+  const result = await setCartItem(pool, user, body.data.dish_id, body.data.quantity);
+  res.status('error' in result ? 409 : 200).json(result);
+});
+
+app.get('/api/cart', async (req, res) => {
+  const user = await getUser(req);
+  if (!user) return res.status(401).json({ error: 'Invalid or missing token' });
+  res.json(await viewCart(pool, user.id));
 });
 
 app.listen(3000, () => console.log('Server running on http://localhost:3000'));
