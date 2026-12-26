@@ -49,7 +49,7 @@ export async function setCartItem(pool: pg.Pool, user: any, dishId: string, quan
 }
 
 // the guardrails: returns an error code, or null if the dish is allowed
-async function checkDish(db: pg.PoolClient, user: any, dishId: string) {
+export async function checkDish(db: pg.PoolClient, user: any, dishId: string) {
   const { rows } = await db.query(
     `select d.*, r.city, r.is_open, r.opens_at, r.closes_at,
        coalesce($2::time, (now() at time zone 'Asia/Kolkata')::time) as now_time,

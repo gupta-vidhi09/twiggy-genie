@@ -3,9 +3,15 @@ import crypto from 'node:crypto';
 import express from 'express';
 import pg from 'pg';
 import { z } from 'zod';
+import { createMcpHandler } from '@modelcontextprotocol/server';
+import { toNodeHandler } from '@modelcontextprotocol/node';
 import { setCartItem, viewCart } from './cart.ts';
+import { previewOrder, placeOrder, trackOrder, cancelOrder } from './order.ts';
+import { getUser, searchRestaurants, getMenu, sha256 } from './search.ts';
+import { buildMcpServer } from './mcp.ts';
 
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+pool.on('error', (e) => console.error('Database connection lost:', e.message));
 const app = express();
 app.use(express.json());
 
@@ -43,7 +49,6 @@ app.post('/api/eval/token', async (req, res) => {
   const { diet, allergens, city, budget } = parsed.data;
   const [lat, lng] = cities[city];
   const token = crypto.randomBytes(32).toString('hex');
-  const hash = crypto.createHash('sha256').update(token).digest('hex');
 
   await pool.query(
     `with u as (
@@ -52,114 +57,56 @@ app.post('/api/eval/token', async (req, res) => {
      )
      insert into api_tokens (token_hash, user_id, expires_at)
      select $7, id, now() + interval '7 days' from u`,
-    [diet, allergens, city, lat, lng, budget ?? null, hash],
+    [diet, allergens, city, lat, lng, budget ?? null, sha256(token)],
   );
   res.json({ token });
 });
-// finds the user who owns the token
-async function getUser(req: express.Request) {
-  const token = req.headers.authorization?.replace('Bearer ', '') ?? '';
-  const hash = crypto.createHash('sha256').update(token).digest('hex');
-  const { rows } = await pool.query(
-    `select u.* from api_tokens t join users u on u.id = t.user_id
-     where t.token_hash = $1 and t.expires_at > now()`, [hash]);
-  return rows[0];
+
+// MCP endpoint: every request needs a valid token
+app.all('/mcp', async (req, res) => {
+  const user = await getUser(pool, req.headers.authorization);
+  if (!user) return res.status(401).json({ error: 'Invalid or missing token' });
+  const handler = createMcpHandler(() => buildMcpServer(pool, user));
+  await toNodeHandler(handler)(req, res, req.body);
+});
+
+function route(method: 'get' | 'post', path: string, work: (user: any, req: express.Request) => Promise<any>) {
+  app[method](path, async (req, res) => {
+    const user = await getUser(pool, req.headers.authorization);
+    if (!user) return res.status(401).json({ error: 'Invalid or missing token' });
+    const result = await work(user, req);
+    res.status(result.error ? 409 : 200).json(result);
+  });
 }
 
 const Search = z.object({
+  query: z.string().optional(),
   cuisine: z.string().optional(),
-  veg: z.enum(['true', 'false']).optional(),
+  veg: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
   maxPrice: z.coerce.number().optional(),
   minRating: z.coerce.number().optional(),
   maxEta: z.coerce.number().optional(),
 });
-
-// ETA = prep time + 3 minutes per km
-const searchSql = `
-with matches as (
-  select r.id, r.name, r.cuisine, r.rating::float as rating, d.price,
-    ceil(d.prep_minutes + 3 * 2 * 6371 * asin(sqrt(
-      power(sin(radians(r.lat - $2::float8) / 2), 2) +
-      cos(radians($2::float8)) * cos(radians(r.lat)) *
-      power(sin(radians(r.lng - $3::float8) / 2), 2))))::int as eta
-  from restaurants r join dishes d on d.restaurant_id = r.id,
-    (select coalesce($11::time, (now() at time zone 'Asia/Kolkata')::time) as t) clock
-  where r.city = $1
-    and r.is_open
-    and case when r.opens_at < r.closes_at
-          then clock.t >= r.opens_at and clock.t < r.closes_at
-          else clock.t >= r.opens_at or clock.t < r.closes_at end
-    and case $4::text
-          when 'veg' then d.veg_type = 'veg'
-          when 'jain' then d.veg_type = 'veg' and d.jain_friendly
-          when 'eggetarian' then d.veg_type in ('veg', 'egg')
-          when 'nonveg' then true
-          else false end
-    and not (d.allergens && $5::text[])
-    and ($6::text is null or lower(r.cuisine) = lower($6))
-    and (not $7::boolean or d.veg_type = 'veg')
-    and ($8::float8 is null or d.price <= $8)
-    and ($9::float8 is null or r.rating >= $9::numeric)
-)
-select id, name, cuisine, rating, min(price) as cheapest, min(eta) as eta_minutes
-from matches
-where ($10::float8 is null or eta <= $10)
-group by id, name, cuisine, rating
-order by rating desc, eta_minutes
-limit 10`;
-
-app.get('/api/restaurants', async (req, res) => {
-  const user = await getUser(req);
-  if (!user) return res.status(401).json({ error: 'Invalid or missing token' });
-
-  const q = Search.safeParse(req.query);
-  if (!q.success) return res.status(400).json({ error: q.error.issues });
-  const { cuisine, veg, maxPrice, minRating, maxEta } = q.data;
-
-  const { rows } = await pool.query(searchSql, [
-    user.city, user.lat, user.lng, user.diet, user.allergens,
-    cuisine ?? null, veg === 'true', maxPrice ?? null, minRating ?? null,
-    maxEta ?? null, process.env.TEST_TIME || null,
-  ]);
-  res.json({ count: rows.length, restaurants: rows });
-});
-app.get('/api/restaurants/:id/menu', async (req, res) => {
-  const user = await getUser(req);
-  if (!user) return res.status(401).json({ error: 'Invalid or missing token' });
-
-  const { rows } = await pool.query(
-    `select id, name, price, veg_type, spice_level, prep_minutes, rating::float as rating
-     from dishes
-     where restaurant_id = $1
-       and not (allergens && $2::text[])
-       and case $3::text
-             when 'veg' then veg_type = 'veg'
-             when 'jain' then veg_type = 'veg' and jain_friendly
-             when 'eggetarian' then veg_type in ('veg', 'egg')
-             when 'nonveg' then true
-             else false end
-     order by id`,
-    [req.params.id, user.allergens, user.diet],
-  );
-  res.json({ restaurant_id: req.params.id, dishes: rows });
-});
 const CartItem = z.object({ dish_id: z.string(), quantity: z.number().int().min(0).max(50) });
 
-app.post('/api/cart/items', async (req, res) => {
-  const user = await getUser(req);
-  if (!user) return res.status(401).json({ error: 'Invalid or missing token' });
-
+route('get', '/api/restaurants', async (user, req) => {
+  const q = Search.safeParse(req.query);
+  if (!q.success) return { error: q.error.issues };
+  const { maxPrice, minRating, maxEta, ...rest } = q.data;
+  return searchRestaurants(pool, user,
+    { ...rest, max_price: maxPrice, min_rating: minRating, max_eta_minutes: maxEta });
+});
+route('get', '/api/restaurants/:id/menu', (user, req) => getMenu(pool, user, String(req.params.id)));
+route('get', '/api/cart', (user) => viewCart(pool, user.id));
+route('post', '/api/cart/items', async (user, req) => {
   const body = CartItem.safeParse(req.body);
-  if (!body.success) return res.status(400).json({ error: body.error.issues });
-
-  const result = await setCartItem(pool, user, body.data.dish_id, body.data.quantity);
-  res.status('error' in result ? 409 : 200).json(result);
+  if (!body.success) return { error: body.error.issues };
+  return setCartItem(pool, user, body.data.dish_id, body.data.quantity);
 });
+route('post', '/api/orders/preview', (user, req) => previewOrder(pool, user, req.body ?? {}));
+route('post', '/api/orders', (user, req) => placeOrder(pool, user, String(req.body?.confirmation_id)));
+route('get', '/api/orders/:id', (user, req) => trackOrder(pool, user, String(req.params.id)));
+route('post', '/api/orders/:id/cancel', (user, req) => cancelOrder(pool, user, String(req.params.id)));
 
-app.get('/api/cart', async (req, res) => {
-  const user = await getUser(req);
-  if (!user) return res.status(401).json({ error: 'Invalid or missing token' });
-  res.json(await viewCart(pool, user.id));
-});
-
-app.listen(3000, () => console.log('Server running on http://localhost:3000'));
+const port = Number(process.env.PORT) || 3000;
+app.listen(port, () => console.log(`Server running on http://localhost:${port}`));
