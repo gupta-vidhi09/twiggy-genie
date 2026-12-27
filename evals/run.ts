@@ -4,16 +4,20 @@ const load = (f: string) => JSON.parse(readFileSync(`data/${f}.json`, 'utf8'));
 const dishes = new Map<string, any>(load('dishes').map((d: any) => [d.id, d]));
 const BASE = process.env.EVAL_URL || 'http://localhost:3000';
 const count = Number(process.argv[2]) || 25;
-const results: any[] = [];
+// resume: keep rows already saved (delete evals/results.json to start over)
+const results: any[] = existsSync('evals/results.json') ? JSON.parse(readFileSync('evals/results.json', 'utf8')) : [];
 const post = (path: string, body: any, token?: string) => fetch(BASE + path, {
-  method: 'POST', headers: { 'content-type': 'application/json', ...(token && { authorization: `Bearer ${token}` }) },
+  method: 'POST', signal: AbortSignal.timeout(120_000),
+  headers: { 'content-type': 'application/json', ...(token && { authorization: `Bearer ${token}` }) },
   body: JSON.stringify(body),
 });
 
 for (const intent of load('intents').slice(0, count)) {
+  if (results.some((r) => r.id === intent.id)) continue;
   const { profile: p, expect: x } = intent;
   const { token } = (await (await post('/api/eval/token', p)).json()) as any;
   const start = Date.now();
+  try {
   const events = (await (await post('/api/chat', { message: intent.text }, token)).text()).trim().split('\n').map((l) => JSON.parse(l));
   const latency = (Date.now() - start) / 1000;
   const cart = (await (await fetch(BASE + '/api/cart', { headers: { authorization: `Bearer ${token}` } })).json()) as any;
@@ -41,6 +45,12 @@ for (const intent of load('intents').slice(0, count)) {
     input: reply.usage?.input ?? 0, output: reply.usage?.output ?? 0, reply: reply.text };
   results.push(row);
   console.log(row.id, success ? 'PASS' : 'FAIL', violations.join(), `${latency.toFixed(1)}s`);
+  } catch (e: any) {
+    // a hung or broken reply counts as a failure, then the run carries on
+    results.push({ id: intent.id, text: intent.text, success: false, violations: [], calls: 0,
+      latency: (Date.now() - start) / 1000, input: 0, output: 0, reply: `error: ${e.message}` });
+    console.log(intent.id, 'FAIL', e.message);
+  }
   writeFileSync('evals/results.json', JSON.stringify(results, null, 2));
 }
 

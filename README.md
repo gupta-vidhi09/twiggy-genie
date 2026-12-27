@@ -94,15 +94,15 @@ Send it as `Authorization: Bearer <token>`. Tokens last 7 days.
 
 | Metric | Result |
 |---|---|
-| Intents run | 22 |
-| Task success | 16/22 |
+| Intents run | 25 |
+| Task success | 19/25 |
 | Constraint violations | 0 |
-| Average tool calls | 3.3 |
-| Average latency | 27.7 s |
-| Average tokens (in / out) | 5420 / 117 |
+| Average tool calls | 2.2 |
+| Average latency | 23.0 s |
+| Average tokens (in / out) | 4592 / 89 |
 | Average cost per intent | free tier |
 
-These are from the last saved run, which covers 22 of the intended 25 intents.
+Two of the six failures were replies that timed out after 2 minutes. They count as 0 tool calls and 0 tokens in the averages.
 
 Success is checked from the cart and reply with simple rules (see `evals/run.ts`). The evals are single turn.
 
