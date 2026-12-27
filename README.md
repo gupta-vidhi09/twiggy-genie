@@ -23,6 +23,19 @@ The free host sleeps when idle, so the first request may take a minute.
 - Food icons drifting in alternating rows behind the ordering screen.
 - A pull-string lamp that switches dark mode.
 
+## Logins
+No shared account is needed. On the live app, choose "New here? Create account" with any email and a password of 8 or more characters. For API and MCP access, use a test token (below).
+
+## Feature status
+| Feature | Status |
+|---|---|
+| 8 MCP tools over HTTP | Done |
+| Diet, allergy, budget and confirmation guardrails | Done |
+| Web chat, cart, profile and order history | Done |
+| 25-intent eval | Done: 19/25, 0 constraint violations |
+| Preference memory | Not built |
+| Pushed order tracking | Not built |
+
 ## Data
 
 120 restaurants and 3,000 dishes across Bengaluru, Mumbai, Delhi, Hyderabad, Chennai and Pune. See `data/README.md`.
