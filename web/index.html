@@ -1,0 +1,367 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Twiggy Genie</title>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--amber:#ffb020;--green:#14261a;--cream:#fbf7ee;--ink:#1c1a16}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;font-family:'Poppins',system-ui,sans-serif;background:var(--cream);color:var(--ink)}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 6vw;background:#0f0c09;color:#fff}
+header b{font:700 32px 'Caveat',cursive}header b::after{content:'.';color:var(--amber)}header span{font-size:13px;opacity:.75}
+.hero{min-height:78vh;display:flex;align-items:center;padding:44px 6vw;color:#fff;border-radius:0 0 60px 60px;background:linear-gradient(90deg,#0f0c09 28%,#0f0c09b0 48%,#0f0c0910 75%),url('/hero.jpg') right center/cover,radial-gradient(circle at 75% 50%,#8a4b16,#0f0c09 60%)}
+body:has(#app[style*=grid]) :is(.hero,.points){display:none}
+.left{width:100%;max-width:470px}.left>*{animation:up .7s both}
+.left small{letter-spacing:.35em;font-size:11px}
+h1{font-size:clamp(36px,4.4vw,60px);line-height:1.08;margin:10px 0 14px;font-weight:700}h1 em{font:700 1.45em/1 'Caveat',cursive;color:var(--amber);display:inline-block;transform:rotate(-5deg)}
+.left p{margin:0 0 18px;opacity:.85;line-height:1.7;font-size:14px}
+#auth{animation-delay:.2s}#auth h2{font-size:17px;margin:0 0 10px}#auth p{font-size:13px}
+input,select{width:100%;padding:12px 18px;margin-bottom:8px;border:1px solid #e5dccb;border-radius:30px;background:#fff;color:var(--ink);font:inherit;font-size:14px}
+input:focus,select:focus{outline:3px solid #ffb02066}
+button{font:inherit;font-weight:600;font-size:14px;cursor:pointer;border:0;border-radius:30px;padding:12px 24px;background:var(--amber);color:var(--ink);transition:.2s}
+button:hover{transform:translateY(-3px);box-shadow:0 10px 20px #0003}button:disabled{opacity:.5}
+.ghost{background:transparent;border:1px solid currentColor;color:inherit;margin-left:8px}
+label.chip{display:inline-block;border:1px solid #fff5;border-radius:20px;padding:4px 10px;margin:0 4px 6px 0;font-size:12px}label.chip input{margin:0}
+.points{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;padding:34px 6vw;text-align:center}
+.points div{border-right:1px solid #e5dccb;font-size:13px;color:#6d665a;animation:up .7s both}.points div:last-child{border:0}.points b{display:block;color:var(--ink);font-size:16px}
+#app{display:none;grid-template-columns:2fr 1fr;gap:22px;max-width:1140px;margin:26px auto;padding:0 18px}
+.card{background:#fff;border-radius:24px;padding:24px;box-shadow:0 16px 40px #3b2f0f14;animation:up .6s both}
+aside{display:flex;flex-direction:column;gap:18px}aside .card:first-child{background:var(--green);color:#fbf7ee}h3{margin:0 0 12px}
+#log{height:56vh;overflow:auto;display:flex;flex-direction:column;gap:12px;padding-right:6px}
+.msg{padding:12px 17px;border-radius:20px;max-width:80%;white-space:pre-wrap;line-height:1.6;font-size:14px;animation:up .35s both}
+.me{align-self:flex-end;background:var(--green);color:#fff;border-bottom-right-radius:4px}.bot{align-self:flex-start;background:#f6efdf;border-bottom-left-radius:4px}
+details{font-size:12px;color:#8a8272}pre{white-space:pre-wrap;word-break:break-all}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.chips button{margin:0;background:#fff4da;font-size:12px;padding:9px 14px}
+.row{display:flex;gap:10px;margin-top:12px}.row input{margin:0}
+.item,.total{display:flex;justify-content:space-between;gap:10px;animation:up .35s both}.item{padding:10px 0;border-bottom:1px dashed #ffffff33}.total{margin-top:14px;font-size:20px;font-weight:700;color:var(--amber)}
+.steps div{padding:6px 0 6px 16px;border-left:3px solid #eee4cf;color:#aaa08c;text-transform:capitalize;transition:.4s}.steps .on{border-color:var(--amber);color:var(--ink);font-weight:600}
+@keyframes up{from{opacity:0;transform:translateY(22px)}}
+@media(max-width:800px){#app{grid-template-columns:1fr}.points{grid-template-columns:1fr 1fr}.points div{border:0}}
+</style></head><body>
+<header><b>Twiggy Genie</b><span id="who">Food, just by asking</span></header>
+
+<div class="hero"><div class="left"><small>FRESH &bull; SAFE &bull; FAST</small><h1>Food ordered with <em>care</em></h1><p>Just say what you are craving. Genie checks your diet and allergies, and orders only when you say yes.</p>
+<div id="auth">
+  <h2>Order now</h2>
+  <input id="email" type="email" placeholder="Email"><input id="password" type="password" placeholder="Password (8+ characters)">
+  <div id="extra" hidden>
+    <input id="address" placeholder="Delivery address">
+    <select id="city"><option>Delhi<option>Mumbai<option>Bengaluru<option>Hyderabad<option>Chennai<option>Pune</select>
+    <select id="diet"><option value="veg">Vegetarian<option value="nonveg">Non-vegetarian<option value="jain">Jain<option value="eggetarian">Eggetarian</select>
+    <p>Allergies</p><div id="allergies"></div>
+    <input id="budget" type="number" placeholder="Default budget ₹ (optional)">
+  </div>
+  <button id="go">Log in</button><button id="swap" class="ghost">New here? Create account</button>
+  <p id="err" style="color:#b91c1c"></p>
+</div>
+
+</div>
+</div>
+<div class="points"><div><b>Allergy safe</b>Checked before the cart</div><div><b>Veg and Jain</b>Your diet is respected</div><div><b>You confirm</b>No order without a yes</div><div><b>Live tracking</b>Watch your order move</div></div>
+<main id="app">
+  <section class="card">
+    <div id="log"></div>
+    <div class="chips" id="ideas"></div>
+    <div class="row"><input id="msg" placeholder="What would you like to eat?"><button id="send">Send</button></div>
+  </section>
+  <aside>
+    <div class="card"><h3>Your order</h3><div id="cart"></div></div>
+    <div class="card" id="track" hidden><h3>Order status</h3><div class="steps" id="steps"></div></div>
+  </aside>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+let token,signup=false,busy=false,timer;
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e};
+const headers=()=>({'content-type':'application/json',authorization:'Bearer '+token});
+
+for(const a of ['dairy','gluten','soy','peanut','tree_nut','egg','shellfish']){
+  const l=el('label','chip'),box=el('input');box.type='checkbox';box.value=a;box.style.width='auto';
+  l.append(box,' '+a.replace('_',' '));$('allergies').append(l);
+}
+$('swap').onclick=()=>{signup=!signup;$('extra').hidden=!signup;$('go').textContent=signup?'Create account':'Log in';
+  $('swap').textContent=signup?'I already have an account':'New here? Create account';$('err').textContent=''};
+$('go').onclick=async()=>{
+  const body={email:$('email').value,password:$('password').value,address:$('address').value,city:$('city').value,diet:$('diet').value,
+    allergens:[...document.querySelectorAll('#allergies :checked')].map(b=>b.value),budget:Number($('budget').value)||undefined};
+  const r=await(await fetch(signup?'/api/signup':'/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)})).json();
+  if(!r.token)return $('err').textContent=r.error;
+  token=r.token;try{localStorage.setItem('token',token);localStorage.setItem('email',body.email)}catch{}$('auth').style.display='none';$('app').style.display='grid';$('who').textContent=body.email;
+  add('bot','Hi! I’m Genie. Tell me what you feel like eating. I’ll respect your diet and allergies.');cart();
+};
+
+for(const idea of ['Something spicy under ₹300','A dessert under ₹150','Dinner in 30 minutes','Make it two']){
+  const b=el('button','ghost',idea);b.onclick=()=>send(idea);$('ideas').append(b);
+}
+const scroll=()=>$('log').scrollTop=1e9;
+function add(who,text){$('log').append(el('div','msg '+who,text));scroll()}
+
+const names={search_restaurants:'Searched restaurants',get_menu:'Read the menu',add_to_cart:'Updated the cart',view_cart:'Checked the cart',
+  preview_order:'Prepared the bill',place_order:'Placed the order',track_order:'Tracked the order',cancel_order:'Cancelled the order'};
+function tool(e){
+  const d=el('details'),failed=e.result.includes('"error"');
+  d.append(el('summary','',(failed?'Blocked or failed: ':'')+(names[e.name]||e.name)),el('pre','',JSON.stringify(e.args)+'\n'+e.result));
+  $('log').append(d);scroll();
+  let r={};try{r=JSON.parse(e.result)}catch{}
+  if(r.confirmation_id||(e.name==='preview_order'&&!failed)){
+    const b=el('button','',"Yes, place my order");b.className='confirm';b.style.alignSelf='flex-start';b.onclick=()=>{b.remove();send('yes')};$('log').append(b);
+  }
+  const id=e.result.match(/"order_id":"([^"]+)"/);
+  if(e.name==='place_order'&&id)track(id[1]);
+}
+
+async function cart(){
+  const c=await(await fetch('/api/cart',{headers:headers()})).json();
+  $('cart').replaceChildren();
+  if(!c.items.length)return $('cart').append(el('p','empty','Your plate is empty. Ask Genie for something tasty.'));
+  for(const i of c.items){
+    const row=el('div','item'),qty=el('span','qty');
+    const step=(label,n,title)=>{const b=el('button','',label);b.title=title;b.onclick=()=>change([[i.dish_id,n]]);return b};
+    qty.append(step('\u2212',i.quantity-1,'One less'),el('b','',i.quantity),step('+',Math.min(i.quantity+1,50),'One more'),step('\u00d7',0,'Remove'));
+    const info=el('span','',i.name);info.append(el('small','',`\u20b9${i.line_total}`));
+    row.append(info,qty);$('cart').append(row);
+  }
+  const t=el('div','total');t.append(el('span','','Total'),el('span','',`\u20b9${c.total}`));
+  const order=el('button','wide','Review and order');order.onclick=()=>send('Show me the bill for my cart');
+  const clear=el('button','wide ghost','Clear cart');clear.onclick=()=>change(c.items.map(i=>[i.dish_id,0]));
+  $('cart').append(t,order,clear);
+}
+async function change(list){
+  if(busy)return;busy=true;
+  document.querySelectorAll('.confirm').forEach(b=>b.remove()); // an old bill is no longer valid
+  try{
+    for(const [dish_id,quantity] of list){
+      const r=await(await fetch('/api/cart/items',{method:'POST',headers:headers(),body:JSON.stringify({dish_id,quantity})})).json();
+      if(r.error)add('bot','Could not update the cart: '+String(r.error).replaceAll('_',' ').toLowerCase());
+    }
+  }catch{add('bot','Connection problem. Please try again.')}
+  busy=false;cart();
+}
+
+function track(id){
+  clearInterval(timer);$('track').hidden=false;
+  const stages=['PLACED','ACCEPTED','PREPARING','OUT_FOR_DELIVERY','DELIVERED'];
+  const update=async()=>{
+    const o=await(await fetch('/api/orders/'+id,{headers:headers()})).json(),now=stages.indexOf(o.status);
+    $('steps').replaceChildren(...stages.map((s,n)=>el('div',n<=now?'on':'',s.replaceAll('_',' ').toLowerCase())));
+    if(o.status==='CANCELLED')$('steps').replaceChildren(el('div','on','Order cancelled'));
+    if(o.status==='DELIVERED'||o.status==='CANCELLED')clearInterval(timer);
+  };
+  update();timer=setInterval(update,5000);
+}
+
+async function send(text){
+  const message=(text||$('msg').value).trim();if(!message||busy)return;
+  busy=true;$('send').disabled=true;$('msg').value='';add('me',message);
+  const wait=el('div','msg bot','Genie is thinking…');$('log').append(wait);scroll();
+  try{
+    const res=await fetch('/api/chat',{method:'POST',headers:headers(),body:JSON.stringify({message})});
+    const reader=res.body.pipeThrough(new TextDecoderStream()).getReader();let buf='';
+    for(;;){const{value,done}=await reader.read();if(done)break;buf+=value;const lines=buf.split('\n');buf=lines.pop();
+      for(const l of lines){const e=JSON.parse(l);if(e.type==='tool'){tool(e);cart()}else add('bot',(e.text||'').replaceAll('**',''))}}
+  }catch{add('bot','Connection problem. Please try again.')}
+  wait.remove();busy=false;$('send').disabled=false;cart();
+}
+$('send').onclick=()=>send();
+$('msg').onkeydown=e=>{if(e.key==='Enter')send()};
+$('password').onkeydown=e=>{if(e.key==='Enter')$('go').click()};
+</script></body></html><style>
+.hero{position:relative;overflow:hidden;background:#0f0c09;padding-bottom:100px}
+.bg{position:absolute;inset:0;background:url('/hero.jpg') right center/cover,radial-gradient(circle at 75% 50%,#a85a18,#0f0c09 62%);animation:zoom 14s ease-in-out infinite alternate}
+.shade{position:absolute;inset:0;background:linear-gradient(90deg,#0f0c09 28%,#0f0c09b0 48%,#0f0c0910 75%)}
+.left{position:relative;z-index:2}
+.left h1{animation:slide .9s .1s cubic-bezier(.2,.9,.2,1) both}.left h1 em{animation:swing .6s both}
+.ember{position:absolute;bottom:-20px;border-radius:50%;background:#ffb020;box-shadow:0 0 14px 4px #ff7a00;animation:rise linear infinite}
+.ring{position:absolute;right:10%;top:18%;width:340px;aspect-ratio:1;border:2px dashed #ffb02088;border-radius:50%;animation:spin 30s linear infinite}
+.strip{position:absolute;left:-2%;right:-2%;bottom:20px;z-index:2;overflow:hidden;white-space:nowrap;background:#ffb020;color:#1c1a16;padding:11px 0;font-weight:600;transform:rotate(-1.4deg)}
+.strip div{display:inline-block;animation:run 24s linear infinite}
+#go{animation:pulse 2s infinite}
+.points div{animation:pop .7s cubic-bezier(.3,1.6,.5,1) both;transition:.25s}.points div:nth-child(2){animation-delay:.2s}.points div:nth-child(3){animation-delay:.4s}.points div:nth-child(4){animation-delay:.6s}.points div:hover{transform:translateY(-8px)}
+.chips button{animation:pop .5s both}.item:hover{transform:translateX(6px)}
+@keyframes zoom{to{transform:scale(1.14)}}
+@keyframes slide{from{opacity:0;transform:translateX(-80px)}}
+@keyframes swing{from{opacity:0;transform:translateY(30px) rotate(12deg)}}
+@keyframes rise{to{transform:translate(60px,-85vh);opacity:0}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes run{to{transform:translateX(-50%)}}
+@keyframes pulse{50%{box-shadow:0 0 0 10px #ffb02000}0%{box-shadow:0 0 0 0 #ffb020aa}}
+@keyframes pop{from{opacity:0;transform:scale(.6) translateY(20px)}}
+</style>
+<script>
+const hero=document.querySelector('.hero');
+const make=(cls,parent=hero)=>{const d=document.createElement('div');d.className=cls;parent.append(d);return d};
+hero.prepend(Object.assign(document.createElement('div'),{className:'shade'}));
+hero.prepend(Object.assign(document.createElement('div'),{className:'bg'}));
+for(let i=0;i<28;i++){const e=make('ember');const s=3+Math.random()*6;e.style.cssText=`left:${40+Math.random()*60}%;width:${s}px;height:${s}px;animation-duration:${5+Math.random()*7}s;animation-delay:-${Math.random()*9}s`}
+const word=document.querySelector('.left h1 em'),words=['care','spice','love','flavour'];let w=0;
+setInterval(()=>{word.textContent=words[++w%words.length];word.style.animation='none';word.offsetWidth;word.style.animation=''},2200);
+</script>
+<style>.hero{padding-bottom:44px;gap:4vw;justify-content:space-between;flex-wrap:wrap}</style>
+<style>
+.demo{display:none}
+.food{position:relative;z-index:2;width:min(470px,100%);aspect-ratio:1;animation:pop 1s both}
+.food svg{position:absolute;overflow:visible;filter:drop-shadow(0 18px 22px #0009)}
+.pizza{inset:9%;width:82%;animation:spin 40s linear infinite}
+.bit{animation:float 4s ease-in-out infinite}
+</style>
+<script>
+const art=(v,body)=>`<svg viewBox="${v}">${body}</svg>`;
+let pie='<circle r="100" fill="#c97a2b"/><circle r="92" fill="#e9a84a"/><circle r="84" fill="#c5351f"/><circle r="80" fill="#ffd45a"/>';
+for(const [x,y,r] of [[-42,-40,17],[30,-52,15],[52,6,17],[18,46,16],[-44,34,15],[-6,-6,18]])
+  pie+=`<circle cx="${x}" cy="${y}" r="${r}" fill="#b8281c"/><circle cx="${x-4}" cy="${y-4}" r="3" fill="#e0614f"/><circle cx="${x+5}" cy="${y+4}" r="2" fill="#7d140d"/>`;
+for(const [x,y,a] of [[-10,-55,30],[55,-30,100],[48,45,200],[-22,55,300],[-60,-4,10],[14,16,150]])
+  pie+=`<path transform="translate(${x} ${y}) rotate(${a})" d="M0-13C10-7 10 7 0 13C-10 7-10-7 0-13Z" fill="#3f8f2f"/>`;
+for(let i=0;i<8;i++)pie+=`<line transform="rotate(${i*45+22})" y2="-98" stroke="#a85f1c" stroke-width="1.5" opacity=".7"/>`;
+const tomato='<circle r="30" fill="#d93a26"/><circle r="23" fill="#f26a4b"/>'+[0,72,144,216,288].map(a=>`<ellipse transform="rotate(${a})" cy="-12" rx="6" ry="9" fill="#ffd9a0"/>`).join('');
+const leaf='<path d="M-30 12C-18-26 18-28 32-14C22 18-8 30-30 12Z" fill="#4caf3a"/><path d="M-30 12Q0 2 32-14" stroke="#2c6e22" stroke-width="2" fill="none"/>';
+const chilli='<path d="M-30-14C-8-18 10 4 32 20C2 22-22 8-30-14Z" fill="#e0231b"/><path d="M-30-14q-6-10-14-8" stroke="#3f8f2f" stroke-width="5" fill="none"/>';
+const food=document.createElement('div');food.className='food';
+food.innerHTML=art('-102 -102 204 204',pie).replace('<svg','<svg class="pizza"')+
+  [[tomato,'0%','6%',70,0],[leaf,'78%','2%',80,-1],[chilli,'84%','74%',90,-2],[tomato,'4%','78%',56,-3],[leaf,'44%','90%',56,-1.5],[chilli,'40%','-3%',60,-2.5]]
+  .map(([s,l,t,w,d])=>art('-48 -36 96 72',s).replace('<svg',`<svg class="bit" style="left:${l};top:${t};width:${w}px;animation-delay:${d}s"`)).join('');
+document.querySelector('.hero').append(food);
+</script>
+<style>
+body:has(#app[style*=grid]){background:radial-gradient(circle at 8% 20%,#ffd98a66,transparent 30%),radial-gradient(circle at 95% 85%,#e8543a33,transparent 32%),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' fill='none' stroke='%23c98a2e' stroke-opacity='.22' stroke-width='2'%3E%3Cpath d='M20 30h50L45 75z'/%3E%3Ccircle cx='40' cy='42' r='4'/%3E%3Ccircle cx='52' cy='50' r='4'/%3E%3Ccircle cx='135' cy='45' r='24'/%3E%3Ccircle cx='135' cy='45' r='8'/%3E%3Cpath d='M30 135q30-35 60 0zM28 143h64'/%3E%3Cpath d='M125 115h34l-5 45h-24zM142 115l8-18'/%3E%3C/svg%3E") var(--cream);background-attachment:fixed}
+#app section.card{padding:0;overflow:hidden;display:flex;flex-direction:column}
+#app section.card::before{content:'Genie\2019s kitchen';font:700 30px 'Caveat',cursive;color:#fff;padding:14px 24px;background:linear-gradient(110deg,#14261a,#2f5a36 60%,#c9761c)}
+#log{padding:18px 22px}section .chips,section .row{padding:0 22px}section .row{padding-bottom:22px}
+.chips button{border:1px solid #f0d28f;color:var(--ink)}
+.item{align-items:center}.item small{display:block;opacity:.7}
+.qty{display:flex;align-items:center;gap:6px;flex-shrink:0}.qty button{width:28px;height:28px;padding:0;line-height:1}
+.wide{width:100%;margin:12px 0 0}.wide.ghost{color:#fbf7ee;margin-top:8px}.empty{opacity:.75;font-size:14px}
+aside .card:first-child{border-top:8px dashed var(--amber)}
+</style>
+<style>
+#who.account{cursor:pointer;opacity:1;border:1px solid #ffffff40;border-radius:30px;padding:8px 16px 8px 8px;display:flex;align-items:center;gap:10px}
+#who.account:hover,#who.account:focus-visible{border-color:var(--amber)}
+#who.account i,.avatar{width:30px;height:30px;border-radius:50%;background:var(--amber);color:var(--ink);display:grid;place-items:center;font-style:normal;font-weight:700}
+#menu{position:fixed;z-index:20;top:72px;right:4vw;width:220px;background:#fff;border-radius:18px;padding:8px;box-shadow:0 20px 50px #0005;animation:up .25s both}
+#menu button{display:block;width:100%;background:none;text-align:left;border-radius:12px}#menu button:hover{background:#fff4da;box-shadow:none}
+body:has(#page:not([hidden])) #app{display:none!important}
+#page{max-width:760px;margin:28px auto;padding:0 18px}
+.head{display:flex;align-items:center;gap:16px;padding:24px;border-radius:24px 24px 0 0;color:#fff;background:linear-gradient(110deg,#14261a,#2f5a36 60%,#c9761c)}
+.head .avatar{width:56px;height:56px;font-size:24px}.head h2{margin:0;font:700 34px 'Caveat',cursive}
+.body{background:#fff;border-radius:0 0 24px 24px;padding:24px;box-shadow:0 16px 40px #3b2f0f14}
+.body h4{margin:16px 0 8px}.body label.chip{border-color:#e5dccb;padding:6px 12px}
+.body .two{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}@media(max-width:600px){.body .two{grid-template-columns:1fr}}
+.past{border:1px solid #efe6d4;border-radius:18px;padding:14px 18px;margin-bottom:12px;font-size:14px}.past b{display:flex;justify-content:space-between}
+</style>
+<script>
+const menu=el('div'),page=el('main');menu.id='menu';page.id='page';menu.hidden=page.hidden=true;
+document.body.append(page,menu);
+const get=async url=>(await fetch(url,{headers:headers()})).json();
+const button=(label,cls,onclick)=>{const b=el('button',cls,label);b.onclick=onclick;return b};
+function account(){
+  const who=$('who'),email=who.textContent;
+  who.className='account';who.tabIndex=0;who.setAttribute('role','button');
+  who.replaceChildren(el('i','',email[0].toUpperCase()),document.createTextNode(email+' \u25be'));
+  who.onclick=e=>{e.stopPropagation();menu.hidden=!menu.hidden};
+  who.onkeydown=e=>{if(e.key==='Enter')who.click()};
+  menu.append(button('Edit profile','',profilePage),button('Order history','',historyPage),
+    button('Back to chat','',()=>page.hidden=true),
+    button('Log out','',async()=>{await fetch('/api/logout',{method:'POST',headers:headers()});try{localStorage.removeItem('token')}catch{}location.reload()}));
+}
+document.addEventListener('click',()=>menu.hidden=true);
+function open_(title){
+  const head=el('div','head'),body=el('div','body');
+  head.append(el('span','avatar',$('who').querySelector('i').textContent),el('h2','',title));
+  body.append(button('\u2190 Back to chat','',()=>page.hidden=true));
+  page.replaceChildren(head,body);page.hidden=false;return body;
+}
+async function profilePage(){
+  const me=await get('/api/me');if(me.error)return location.reload();
+  const body=open_('My profile'),two=el('div','two');
+  const field=(label,control)=>{const d=el('div');d.append(el('h4','',label),control);two.append(d);return control};
+  const input=(value,type)=>{const i=el('input');i.type=type||'text';i.value=value??'';return i};
+  const choose=(id,value)=>{const c=$(id).cloneNode(true);c.removeAttribute('id');c.value=value;return c};
+  const address=field('Delivery address',input(me.address)),phone=field('Phone number',input(me.phone,'tel'));
+  const city=field('City',choose('city',me.city)),diet=field('Diet',choose('diet',me.diet));
+  const budget=field('Default budget (\u20b9, optional)',input(me.budget,'number'));
+  const boxes=el('div');
+  for(const a of ['dairy','gluten','soy','peanut','tree_nut','egg','shellfish']){
+    const l=el('label','chip'),box=input(a,'checkbox');box.checked=me.allergens.includes(a);box.style.width='auto';
+    l.append(box,' '+a.replace('_',' '));boxes.append(l);
+  }
+  const note=el('p');
+  const save=button('Save changes','wide',async()=>{
+    if(busy)return note.textContent='Please wait for Genie to finish replying.';
+    const r=await(await fetch('/api/me',{method:'POST',headers:headers(),body:JSON.stringify({address:address.value,phone:phone.value,
+      city:city.value,diet:diet.value,budget:Number(budget.value)||undefined,allergens:[...boxes.querySelectorAll(':checked')].map(b=>b.value)})})).json();
+    if(r.error)return note.textContent=r.error;
+    $('log').replaceChildren();add('bot','Your profile is updated. What would you like to eat?');cart();
+    note.textContent=r.changed?'Saved. Your cart was cleared because your food rules or city changed.':'Saved.';
+  });
+  body.append(two,el('h4','','Allergies'),boxes,save,note);
+}
+async function historyPage(){
+  const history=await get('/api/orders');if(history.error)return location.reload();
+  const body=open_('Order history');
+  if(!history.orders.length)body.append(el('p','','No orders yet'));
+  for(const o of history.orders){
+    const card=el('div','past'),top=el('b');top.append(el('span','',o.restaurant),el('span','',`\u20b9${o.total}`));
+    card.append(top,el('div','',o.items.map(i=>`${i.quantity} \u00d7 ${i.name}`).join(', ')),
+      el('div','',new Date(o.placed_at).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'})+(o.cancelled?' \u2022 Cancelled':'')));
+    body.append(card);
+  }
+}
+// show the menu once the chat screen opens after login
+new MutationObserver((_,o)=>{if($('app').style.display==='grid'){o.disconnect();account()}}).observe($('app'),{attributes:true,attributeFilter:['style']});
+</script>
+<style>
+#lamp{position:fixed;z-index:15;left:14px;top:0;width:76px;pointer-events:none}
+#lamp .cord{display:block;width:2px;height:92px;margin:0 auto;background:#8a8272}
+#lamp .shade2{display:block;height:40px;background:#c9761c;clip-path:polygon(26% 0,74% 0,100% 100%,0 100%)}
+#lamp .bulb{display:block;width:26px;height:15px;margin:0 auto;border-radius:0 0 20px 20px;background:#ffe9a8;box-shadow:0 8px 30px 14px #ffcf5acc;transition:.3s}
+#pull{all:unset;pointer-events:auto;cursor:grab;position:absolute;left:52px;top:130px;width:22px;display:flex;flex-direction:column;align-items:center;transition:transform .18s;touch-action:none}
+#pull::before{content:'';width:2px;height:66px;background:#8a8272}
+#pull::after{content:'';width:14px;height:18px;border-radius:50%;background:#ffb020;box-shadow:0 2px 5px #0006}
+#pull:hover{transform:translateY(5px)}#pull.tug{transform:translateY(26px)}
+#pull:focus-visible{outline:2px solid #ffb020;border-radius:8px}
+html.dark #lamp .bulb{background:#4a443a;box-shadow:none}
+@media(max-width:1300px){#lamp{transform:scale(.6);transform-origin:top left;left:2px}}
+html.dark{color-scheme:dark;--cream:#0e0d0b;--ink:#f3ecdf}
+html.dark body:has(#app[style*=grid]){background-color:#0e0d0b}
+html.dark :is(.card,.body,#menu){background:#1c1a16;color:var(--ink)}
+html.dark aside .card:first-child{background:#14261a}
+html.dark .bot{background:#2a261f}
+html.dark :is(input,select){background:#26221c;color:var(--ink);border-color:#453e31}
+html.dark :is(.chips button,#menu button:hover){background:#2a261f;color:var(--ink);border-color:#5a4a26}
+html.dark .past,html.dark .body label.chip{border-color:#453e31}
+html.dark .points div{color:#b8ae9b;border-color:#332e25}
+html.dark .steps div{border-color:#332e25;color:#6f675a}html.dark .steps .on{border-color:var(--amber);color:var(--ink)}
+html.dark button:not(.ghost):not(.chips button):not(#menu button):not(#pull){color:#1c1a16}
+</style>
+<script>
+const lamp=document.createElement('div');lamp.id='lamp';
+lamp.innerHTML='<span class="cord"></span><span class="shade2"></span><span class="bulb"></span><button id="pull" type="button" title="Pull the string" aria-label="Dark mode"></button>';
+document.body.append(lamp);
+const pull=document.getElementById('pull');
+function setDark(on){
+  document.documentElement.classList.toggle('dark',on);pull.setAttribute('aria-pressed',on);
+  try{localStorage.setItem('dark',on?'1':'')}catch{}
+}
+try{setDark(localStorage.getItem('dark')==='1')}catch{setDark(false)}
+pull.onclick=()=>{pull.classList.add('tug');setTimeout(()=>{pull.classList.remove('tug');setDark(!document.documentElement.classList.contains('dark'))},180)};
+</script>
+<style>
+header{padding-right:max(6vw,110px)}
+#lamp{left:auto;right:12px}
+#pull{left:auto;right:52px}
+@media(max-width:1300px){#lamp{left:auto;right:4px;transform-origin:top right}}
+#menu{right:max(6vw,110px)}
+</style>
+<script>
+// stay logged in after a reload, until Log out or the token expires
+(async()=>{
+  let saved,email;try{saved=localStorage.getItem('token');email=localStorage.getItem('email')}catch{}
+  if(!saved)return;
+  const res=await fetch('/api/me',{headers:{authorization:'Bearer '+saved}}).catch(()=>null);
+  if(!res)return;
+  if(res.status===401){try{localStorage.removeItem('token')}catch{}return}
+  if(!res.ok)return;
+  token=saved;$('auth').style.display='none';$('app').style.display='grid';$('who').textContent=email;
+  add('bot','Welcome back! What would you like to eat?');cart();
+})();
+</script>
+<style>
+h2,h3,h4,label.chip,.steps div,section.card::before{text-transform:capitalize}
+</style>

@@ -9,13 +9,13 @@ import { setCartItem, viewCart } from './cart.ts';
 import { previewOrder, placeOrder, trackOrder, cancelOrder } from './order.ts';
 import { getUser, searchRestaurants, getMenu, sha256 } from './search.ts';
 import { buildMcpServer } from './mcp.ts';
+import { extras } from './extras.ts';
 
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 pool.on('error', (e) => console.error('Database connection lost:', e.message));
 const app = express();
 app.use(express.json());
 
-// default delivery point for each city
 const cities: Record<string, [number, number]> = {
   Bengaluru: [12.9716, 77.5946], Mumbai: [19.076, 72.8777],
   Delhi: [28.6139, 77.209], Hyderabad: [17.385, 78.4867],
@@ -62,7 +62,6 @@ app.post('/api/eval/token', async (req, res) => {
   res.json({ token });
 });
 
-// MCP endpoint: every request needs a valid token
 app.all('/mcp', async (req, res) => {
   const user = await getUser(pool, req.headers.authorization);
   if (!user) return res.status(401).json({ error: 'Invalid or missing token' });
@@ -109,4 +108,5 @@ route('get', '/api/orders/:id', (user, req) => trackOrder(pool, user, String(req
 route('post', '/api/orders/:id/cancel', (user, req) => cancelOrder(pool, user, String(req.params.id)));
 
 const port = Number(process.env.PORT) || 3000;
+extras(app, pool, Profile, cities, port);
 app.listen(port, () => console.log(`Server running on http://localhost:${port}`));

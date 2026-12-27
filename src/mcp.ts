@@ -23,18 +23,21 @@ export function buildMcpServer(pool: pg.Pool, user: any) {
   const server = new McpServer({ name: 'twiggy', version: '1.0.0' });
 
   server.registerTool('search_restaurants', {
-    description: 'Find open restaurants in the user\'s city with dishes that are safe for their diet and allergies. query matches a dish or restaurant name. min_spice is 0 to 5.',
+    description: 'Find open restaurants in the user\'s city with dishes that are safe for their diet and allergies. query matches a dish, restaurant or cuisine name. Each result lists up to 3 safe matching dishes, ready for add_to_cart. Diet and allergies are filtered automatically. min_spice is 0 to 5.',
     inputSchema: z.object({
       query: z.string().optional(), cuisine: z.string().optional(), veg: z.boolean().optional(),
       max_price: z.number().optional(), min_rating: z.number().optional(),
-      max_eta_minutes: z.number().optional(), min_spice: z.number().int().optional(),
+      max_eta_minutes: z.number().optional(), min_spice: z.number().int().optional(), jain_only: z.boolean().optional(),
+      avoid: z.array(z.enum(['dairy', 'gluten', 'soy', 'peanut', 'tree_nut', 'egg', 'shellfish'])).optional(),
     }),
     outputSchema: z.object({
       count: z.number(),
       restaurants: z.array(z.object({
         id: z.string(), name: z.string(), cuisine: z.string(), rating: z.number(),
         cheapest: z.number(), eta_minutes: z.number(),
+        dishes: z.array(z.object({ id: z.string(), name: z.string(), price: z.number() })),
       })),
+      available_cuisines: z.array(z.string()).optional(),
     }),
   }, async (args) => reply(await searchRestaurants(pool, user, args)));
 
